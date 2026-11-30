@@ -25,6 +25,18 @@ RUN git clone https://github.com/foundriesio/ostreeuploader.git && cd ostreeuplo
     && cp ./bin/fiopull /usr/bin/fiopull
 
 
+FROM golang:1.27.3-bookworm AS fiocli
+# release-1.0 tip (f0e62f4) has no tag/release binary yet, so build fiocli from source.
+ARG UPDATE_SERVER_COMMIT=f0e62f4cd04051019ad58d8c330b82a4fad7e598
+RUN apt-get update && apt-get install -y --no-install-recommends git-lfs && rm -rf /var/lib/apt/lists/*
+RUN git clone https://github.com/foundriesio/update-server.git /src \
+    && git -C /src checkout ${UPDATE_SERVER_COMMIT} \
+    && git -C /src lfs pull \
+    && cd /src && CGO_ENABLED=0 go build -tags nodb \
+        -ldflags "-X=github.com/foundriesio/update-server/version.Version=${UPDATE_SERVER_COMMIT}" \
+        -o /usr/bin/fiocli github.com/foundriesio/update-server/cmd/cli
+
+
 FROM foundries/aklite-dev:ubuntu-26.10 AS aklite
 
 # Install composectl
@@ -40,9 +52,8 @@ COPY --from=composeapp /build/fioctl/bin/fioctl-linux-amd64 /usr/bin/fioctl
 COPY --from=composeapp /build/ostreeuploader/bin/fiopull /usr/bin/fiopull
 
 # fiocli uploads Targets and creates rollouts for the update-server backend
-# (e2e-test-create-targets-local.py). Same release as fioserver in update-server/Dockerfile.
-RUN wget -O /usr/bin/fiocli "https://github.com/foundriesio/update-server/releases/download/v0.9.5/fiocli-linux-amd64" && \
-    chmod +x /usr/bin/fiocli
+# (e2e-test-create-targets-local.py). Same commit as fioserver in update-server/Dockerfile.
+COPY --from=fiocli /usr/bin/fiocli /usr/bin/fiocli
 
 
 # The base image's apt lists go stale.
