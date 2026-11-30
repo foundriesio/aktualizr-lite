@@ -131,6 +131,36 @@ TEST(helpers, target_has_tags) {
   ASSERT_FALSE(target_has_tags(t, config_tags));
 }
 
+TEST(helpers, callback_values_not_shell_interpreted) {
+  // Pin the fix: callback values must reach the script as data, not be parsed by
+  // a shell. The old std::system spliced them into a command line, where the
+  // $(...) would run and the quote would corrupt the value.
+  TemporaryDirectory cfg_dir;
+  Config config;
+  config.bootloader.reboot_sentinel_dir = cfg_dir.Path();
+  config.pacman.sysroot = test_sysroot;
+  config.pacman.booted = BootedType::kStaged;
+  config.pacman.extra["compose_apps_root"] = (cfg_dir.Path() / "compose_apps").string();
+  config.pacman.extra["docker_compose_bin"] = "tests/compose_fake.sh";
+  config.pacman.extra["docker_bin"] = "tests/docker_fake.sh";
+  config.pacman.os = "dummy-os";
+  config.pacman.type = ComposeAppManager::Name;
+  config.storage.path = cfg_dir.Path();
+
+  const std::string cb = (cfg_dir / "callback.sh").native();
+  const std::string out = (cfg_dir / "result.out").native();
+  const std::string pwned = (cfg_dir / "pwned").native();
+  config.pacman.extra["callback_program"] = cb;
+  Utils::writeFile(cb, std::string("#!/bin/sh\nprintf '%s' \"$RESULT\" > ") + out + "\n");
+  chmod(cb.c_str(), S_IRWXU);
+
+  const std::string payload = std::string("a\"b$(touch ") + pwned + ")c;d`id`";
+  LiteClient(config, createAppEngine(config)).callback("install-post", Uptane::Target::Unknown(), payload);
+
+  ASSERT_FALSE(boost::filesystem::exists(pwned)) << "command substitution in RESULT was executed";
+  ASSERT_EQ(payload, Utils::readFile(out)) << "RESULT was not passed through verbatim";
+}
+
 TEST(helpers, callback) {
   TemporaryDirectory cfg_dir;
 

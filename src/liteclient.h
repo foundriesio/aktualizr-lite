@@ -104,6 +104,7 @@ class LiteClient {
 
   FRIEND_TEST(helpers, locking);
   FRIEND_TEST(helpers, callback);
+  FRIEND_TEST(helpers, callback_values_not_shell_interpreted);
   FRIEND_TEST(AkliteTest, RollbackIfAppsInstallFails);
   FRIEND_TEST(AkliteTest, RollbackIfAppsInstallFailsAndPowerCut);
 
