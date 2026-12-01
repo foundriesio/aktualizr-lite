@@ -161,6 +161,31 @@ TEST(helpers, callback_values_not_shell_interpreted) {
   ASSERT_EQ(payload, Utils::readFile(out)) << "RESULT was not passed through verbatim";
 }
 
+TEST(helpers, callback_without_shebang) {
+  // A callback script with no `#!` line must still run: the old std::system went
+  // through a shell, and the direct spawn falls back to sh on ENOEXEC.
+  TemporaryDirectory cfg_dir;
+  Config config;
+  config.bootloader.reboot_sentinel_dir = cfg_dir.Path();
+  config.pacman.sysroot = test_sysroot;
+  config.pacman.booted = BootedType::kStaged;
+  config.pacman.extra["compose_apps_root"] = (cfg_dir.Path() / "compose_apps").string();
+  config.pacman.extra["docker_compose_bin"] = "tests/compose_fake.sh";
+  config.pacman.extra["docker_bin"] = "tests/docker_fake.sh";
+  config.pacman.os = "dummy-os";
+  config.pacman.type = ComposeAppManager::Name;
+  config.storage.path = cfg_dir.Path();
+
+  const std::string cb = (cfg_dir / "callback.sh").native();
+  const std::string out = (cfg_dir / "result.out").native();
+  config.pacman.extra["callback_program"] = cb;
+  Utils::writeFile(cb, std::string("printf '%s' \"$RESULT\" > ") + out + "\n");  // no `#!` line
+  chmod(cb.c_str(), S_IRWXU);
+
+  LiteClient(config, createAppEngine(config)).callback("install-post", Uptane::Target::Unknown(), "OK");
+  ASSERT_EQ("OK", Utils::readFile(out));
+}
+
 TEST(helpers, callback) {
   TemporaryDirectory cfg_dir;
 
