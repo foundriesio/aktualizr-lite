@@ -37,7 +37,10 @@ chown dev:devgrp /var/run/docker/docker.sock
 chown -R dev:devgrp /var/sota
 chown -R dev:devgrp /usr/lib/sota/conf.d
 chown -R dev:devgrp /etc/sota/conf.d
-chown -R dev:devgrp /var/lib/docker
+# dockerd shares this tree and constantly adds/removes overlay2 files (layer
+# dirs, opaque-bug-check/qemu-check probes), so a recursive chown races with
+# files disappearing. That is expected under -e, so don't let it fail the run.
+chown -R dev:devgrp /var/lib/docker || true
 
 # update-server models a non-LmP distro: use meta-foundries' OS name and leave pacman.os
 # unset, so aklite derives it from the sysroot.
