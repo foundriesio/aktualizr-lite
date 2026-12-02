@@ -484,6 +484,20 @@ DownloadResult ComposeAppManager::checkUpdateSize(const TufTarget& target, const
 }
 
 DownloadResult ComposeAppManager::Download(const TufTarget& target) {
+  // A Target is atomic: if any of its Apps has an unsafe name or URI (they reach
+  // composectl through a shell and are used to build filesystem paths), reject
+  // the whole Target as a failed download rather than skipping the App.
+  auto target_apps = Target::fromTufTarget(target).custom_data()[Target::ComposeAppField];
+  for (Json::ValueIterator i = target_apps.begin(); i != target_apps.end(); ++i) {
+    if (!(*i).isObject() || !(*i).isMember("uri")) {
+      continue;  // malformed entry: has no URI to fetch, so it reaches no shell/path
+    }
+    const auto app_err{Target::validateApp(i.key().asString(), (*i)["uri"].asString())};
+    if (!app_err.empty()) {
+      return {DownloadResult::Status::VerificationFailed, "Invalid App in Target: " + app_err};
+    }
+  }
+
   AppsContainer all_apps_to_fetch;
   all_apps_to_fetch.insert(cur_apps_to_fetch_and_update_.begin(), cur_apps_to_fetch_and_update_.end());
   all_apps_to_fetch.insert(cur_apps_to_fetch_.begin(), cur_apps_to_fetch_.end());

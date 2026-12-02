@@ -1,5 +1,7 @@
 #include "target.h"
 
+#include <cctype>
+
 #include <boost/algorithm/string/join.hpp>
 #include <boost/uuid/uuid_generators.hpp>
 #include <boost/uuid/uuid_io.hpp>
@@ -7,6 +9,34 @@
 #include "logging/logging.h"
 
 const std::string Target::InitialTarget{"Initial Target"};
+
+std::string Target::validateApp(const std::string& name, const std::string& uri) {
+  // App names and URIs come from (signed) Target metadata but are passed to
+  // composectl through a shell and used to build filesystem paths. Reject
+  // anything that could be shell syntax (the allow list), a composectl option
+  // (leading '-') or path traversal ('.'/'..'); requiring an alphanumeric first
+  // character covers the latter two, and '/' is not allowed in a name. Returns
+  // an error message, or "" when the values are safe.
+  static const std::string kNameChars{"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"};
+  static const std::string kUriChars{kNameChars + ":/@+"};
+  const auto check = [](const std::string& what, const std::string& value, const std::string& allowed) -> std::string {
+    if (value.empty()) {
+      return what + " is empty";
+    }
+    if (std::isalnum(static_cast<unsigned char>(value[0])) == 0) {
+      return what + " does not start with an alphanumeric character: " + value;
+    }
+    if (value.find_first_not_of(allowed) != std::string::npos) {
+      return "invalid characters in " + what + ": " + value;
+    }
+    return "";
+  };
+  const auto name_err{check("App name", name, kNameChars)};
+  if (!name_err.empty()) {
+    return name_err;
+  }
+  return check("App URI", uri, kUriChars);
+}
 
 bool Target::hasTag(const Uptane::Target& target, const std::vector<std::string>& tags) {
   if (tags.empty()) {
