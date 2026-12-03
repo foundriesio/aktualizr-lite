@@ -38,6 +38,10 @@ class Target {
   static Uptane::Target toInitial(const Uptane::Target& target, const std::string& hw_id);
   static bool isInitial(const Uptane::Target& target) { return target.filename() == InitialTarget; }
 
+  // Validate an App name and URI before they reach composectl (a shell) or are
+  // used to build a filesystem path. Returns an error message, or "" when safe.
+  static std::string validateApp(const std::string& name, const std::string& uri);
+
   class Apps {
    public:
     struct AppDesc {

@@ -186,6 +186,29 @@ TEST(helpers, callback_without_shebang) {
   ASSERT_EQ("OK", Utils::readFile(out));
 }
 
+TEST(target, validate_app) {
+  // Valid: a normal App name and a full registry URI (empty "" == valid).
+  EXPECT_EQ("", Target::validateApp("shellhttpd_base_10000", "hub.foundries.io/factory/app:latest"));
+  EXPECT_EQ("", Target::validateApp("app-01.test", "registry:5000/org/app@sha256:" + std::string(64, 'a')));
+
+  // Empty values are rejected (nothing to fetch/run).
+  EXPECT_NE("", Target::validateApp("", "hub.foundries.io/app:latest"));
+  EXPECT_NE("", Target::validateApp("app", ""));
+
+  // Must start with an alphanumeric character: blocks path traversal (. ..),
+  // a leading '-' (a composectl option) and a leading '/'.
+  for (const std::string& bad : {".", "..", ".hidden", "-x", "/x"}) {
+    EXPECT_NE("", Target::validateApp(bad, "app")) << "name: " << bad;
+    EXPECT_NE("", Target::validateApp("app", bad)) << "uri: " << bad;
+  }
+
+  // Anything a POSIX shell could interpret is rejected, in either field.
+  for (const std::string& bad : {"a;b", "a|b", "a`b`", "a$(b)", "a b", "a&b", "a'b'", "a\"b\"", "a\nb", "a>b", "a*b"}) {
+    EXPECT_NE("", Target::validateApp(bad, "app")) << "name: " << bad;
+    EXPECT_NE("", Target::validateApp("app", bad)) << "uri: " << bad;
+  }
+}
+
 TEST(helpers, callback) {
   TemporaryDirectory cfg_dir;
 
