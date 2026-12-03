@@ -52,13 +52,14 @@ AppEngine::Result AppEngine::fetch(const App& app) {
       const std::string storage_arg{
           reserved_storage_.empty() ? (boost::format{"--storage-usage-watermark %d"} % storage_watermark_).str()
                                     : (boost::format{"--reserved-storage %s"} % reserved_storage_).str()};
-      exec(boost::format{"%s --store %s pull -p %s %s"} % composectl_cmd_ % storeRoot() % app.uri % storage_arg,
+      exec(boost::format{"%s --store %s pull -p %s %s"} % composectl_cmd_ % storeRoot() % shellQuote(app.uri) %
+               storage_arg,
            "failed to pull compose app", "", nullptr, "4h", true);
     } else {
       const std::string storage_arg{
           reserved_storage_.empty() ? (boost::format{"--storage-usage-watermark %d"} % storage_watermark_).str()
                                     : (boost::format{"--reserved-storage %s"} % reserved_storage_).str()};
-      exec(boost::format{"%s --store %s pull -p %s -l %s %s"} % composectl_cmd_ % storeRoot() % app.uri %
+      exec(boost::format{"%s --store %s pull -p %s -l %s %s"} % composectl_cmd_ % storeRoot() % shellQuote(app.uri) %
                local_source_path_ % storage_arg,
            "failed to pull compose app", "", nullptr, "4h", true);
     }
@@ -91,7 +92,7 @@ AppEngine::UpdateSize AppEngine::checkUpdateSize(const Apps& apps) const {
   // to the docker data root.
   std::string uris;
   for (const auto& app : apps) {
-    uris += " " + app.uri;
+    uris += " " + shellQuote(app.uri);
   }
   try {
     const ProxyEnv proxy_env{proxy_};
@@ -128,11 +129,12 @@ void AppEngine::remove(const App& app) {
     // provided they are not utilized by any other app(s).
     // Note: Ensure the app is stopped before attempting to uninstall it.
 
-    exec(boost::format{"%s --store %s --compose %s stop %s"} % composectl_cmd_ % storeRoot() % installRoot() % app.name,
+    exec(boost::format{"%s --store %s --compose %s stop %s"} % composectl_cmd_ % storeRoot() % installRoot() %
+             shellQuote(app.name),
          "failed to stop app");
     // Uninstall app, it only removes the app compose/project directory, docker store pruning is in the `prune` call
     exec(boost::format{"%s --store %s --compose %s uninstall --ignore-non-installed %s"} % composectl_cmd_ %
-             storeRoot() % installRoot() % app.name,
+             storeRoot() % installRoot() % shellQuote(app.name),
          "failed to uninstall app");
   } catch (const std::exception& exc) {
     LOG_WARNING << "App: " << app.name << ", failed to remove: " << exc.what();
@@ -144,7 +146,7 @@ bool AppEngine::isRunning(const App& app) const {
   try {
     std::string output;
     exec(boost::format{"%s --store %s --compose %s ps %s --format json"} % composectl_cmd_ % storeRoot() %
-             installRoot() % app.uri,
+             installRoot() % shellQuote(app.uri),
          "", "", &output);
     const auto app_status{parseJSON(output)};
     // Make sure app images and bundle are properly installed
@@ -200,7 +202,8 @@ void AppEngine::prune(const Apps& app_shortlist) {
     }
     for (const auto& app : apps_to_prune) {
       fetched_apps_.erase(app.uri);
-      exec(boost::format{"%s --store %s rm %s --prune=false --quiet"} % composectl_cmd_ % storeRoot() % app.uri,
+      exec(boost::format{"%s --store %s rm %s --prune=false --quiet"} % composectl_cmd_ % storeRoot() %
+               shellQuote(app.uri),
            "failed to remove app");
     }
   } catch (const std::exception& exc) {
@@ -233,8 +236,9 @@ bool AppEngine::isAppFetched(const App& app) const {
   }
   try {
     std::string output;
-    exec(boost::format{"%s --store %s check %s --local --format json"} % composectl_cmd_ % storeRoot() % app.uri, "",
-         "", &output);
+    exec(boost::format{"%s --store %s check %s --local --format json"} % composectl_cmd_ % storeRoot() %
+             shellQuote(app.uri),
+         "", "", &output);
     const auto app_fetch_status{parseJSON(output)};
     if (app_fetch_status.isMember("fetch_check") && app_fetch_status["fetch_check"].isMember("missing_blobs")) {
       if (app_fetch_status["fetch_check"]["missing_blobs"].empty()) {
@@ -261,7 +265,7 @@ bool AppEngine::isAppInstalled(const App& app) const {
   try {
     std::string output;
     exec(boost::format{"%s --store %s check %s --local --install --format json"} % composectl_cmd_ % storeRoot() %
-             app.uri,
+             shellQuote(app.uri),
          "", "", &output);
     const auto app_fetch_status{parseJSON(output)};
     if (app_fetch_status.isMember("install_check") && app_fetch_status["install_check"].isMember(app.uri) &&
@@ -281,7 +285,7 @@ bool AppEngine::isAppInstalled(const App& app) const {
 
 void AppEngine::installAppAndImages(const App& app) {
   exec(boost::format{"%s --store %s --compose %s --host %s install %s"} % composectl_cmd_ % storeRoot() %
-           installRoot() % dockerHost() % app.uri,
+           installRoot() % dockerHost() % shellQuote(app.uri),
        "failed to install compose app", "", nullptr, "4h", true);
 }
 

@@ -7,6 +7,7 @@
 #include "storage/sql_utils.h"
 #include "target.h"
 #include "appengine.h"
+#include "exec.h"
 
 #include "fixtures/basehttpclient.cc"
 
@@ -206,6 +207,25 @@ TEST(target, validate_app) {
   for (const std::string& bad : {"a;b", "a|b", "a`b`", "a$(b)", "a b", "a&b", "a'b'", "a\"b\"", "a\nb", "a>b", "a*b"}) {
     EXPECT_NE("", Target::validateApp(bad, "app")) << "name: " << bad;
     EXPECT_NE("", Target::validateApp("app", bad)) << "uri: " << bad;
+  }
+}
+
+TEST(helpers, shell_quote) {
+  // The exact escaping contract: wrap in single quotes, and an embedded single
+  // quote becomes '\'' (close, escaped quote, reopen).
+  EXPECT_EQ("'plain'", shellQuote("plain"));
+  EXPECT_EQ("'x; reboot'", shellQuote("x; reboot"));
+  EXPECT_EQ("'--option'", shellQuote("--option"));  // a leading '-' stays one arg
+  EXPECT_EQ("'a'\\''b'", shellQuote("a'b"));
+
+  // Round-trip through the shell exec() uses: a quoted argument comes back as
+  // the original bytes, with nothing interpreted as a command or expansion.
+  // (None of these start with '-', so printf treats them as operands.)
+  for (const std::string& s : {std::string{"x; reboot"}, std::string{"$(id)"}, std::string{"`id`"},
+                               std::string{"a b"}, std::string{"a|b&c>d"}, std::string{"a'b"}}) {
+    std::string out;
+    exec("printf %s " + shellQuote(s), "", "", &out);
+    EXPECT_EQ(out, s) << "input: " << s;
   }
 }
 
