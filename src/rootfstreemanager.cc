@@ -389,21 +389,6 @@ bool RootfsTreeManager::getDeltaStatIfAvailable(const TufTarget& target, const R
 }
 
 namespace {
-// shellQuote wraps s in single quotes, escaping any embedded single quotes, so
-// it is safe to pass as a single argument through the shell that exec() uses.
-std::string shellQuote(const std::string& s) {
-  std::string out{"'"};
-  for (const char c : s) {
-    if (c == '\'') {
-      out += "'\\''";
-    } else {
-      out += c;
-    }
-  }
-  out += "'";
-  return out;
-}
-
 // fiopull is a Go binary; Go takes its TLS roots from SSL_CERT_FILE.
 std::string fiopullEnv(const std::string& ca_file) {
   if (ca_file.empty()) {

@@ -248,3 +248,16 @@ void exec(const boost::format& cmd, const std::string& err_msg, const boost::fil
           std::string* output, const std::string& timeout, bool print_output) {
   exec(cmd.str(), err_msg, start_dir, output, timeout, print_output);
 }
+
+std::string shellQuote(const std::string& s) {
+  std::string out{"'"};
+  for (const char c : s) {
+    if (c == '\'') {
+      out += "'\\''";
+    } else {
+      out += c;
+    }
+  }
+  out += "'";
+  return out;
+}
