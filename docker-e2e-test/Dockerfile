@@ -2,7 +2,7 @@ FROM golang:1.26-bookworm AS composeapp
 # Build composeapp
 WORKDIR /build
 RUN git clone https://github.com/foundriesio/composeapp.git && cd composeapp \
-    && git checkout 5d629ac598e78122086be82c3c213d7521d8cff6 \
+    && git checkout 55e9e0f3e2fd93eece1e64b61f522d81db9c0525 \
     && STOREROOT=/var/sota/reset-apps COMPOSEROOT=/var/sota/compose-apps BASESYSTEMCONFIG=/usr/lib/docker make \
     && cp ./bin/composectl /usr/bin/
 
