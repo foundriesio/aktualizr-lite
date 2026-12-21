@@ -1,4 +1,4 @@
-FROM golang:1.24.13-bookworm AS composeapp
+FROM golang:1.26-bookworm AS composeapp
 # Build composeapp
 WORKDIR /build
 RUN git clone https://github.com/foundriesio/composeapp.git && cd composeapp \
