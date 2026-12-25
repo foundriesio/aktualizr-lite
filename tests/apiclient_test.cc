@@ -78,9 +78,13 @@ class ApiClientTest : public fixtures::ClientTest {
     if (!pacman_type_.empty()) {
       conf.pacman.type = pacman_type_;
     }
+    if (conf_tweak_) {
+      conf_tweak_(conf);
+    }
   }
 
   void setPacmanType(const std::string& pacman_type) { pacman_type_ = pacman_type; }
+  void setConfTweak(std::function<void(Config&)> conf_tweak) { conf_tweak_ = std::move(conf_tweak); }
 
   std::string addOstreeCommit() {
     const std::string unique_content = Utils::randomUuid();
@@ -94,6 +98,7 @@ class ApiClientTest : public fixtures::ClientTest {
   FakeAppEngine::Ptr fake_app_engine_;
   std::shared_ptr<fixtures::LiteClientMock> lite_client_;
   std::string pacman_type_;
+  std::function<void(Config&)> conf_tweak_;
 };
 
 TEST_F(ApiClientTest, GetConfig) {
@@ -147,6 +152,21 @@ TEST_F(ApiClientTest, CheckIn) {
   ASSERT_EQ(2, result.Targets().size());
   ASSERT_EQ(new_target.filename(), result.Targets()[1].Name());
   ASSERT_EQ(new_target.sha256Hash(), result.Targets()[1].Sha256Hash());
+}
+
+TEST_F(ApiClientTest, CheckInReportsConfigWithoutSecrets) {
+  setConfTweak([](Config& conf) {
+    conf.p11.pass = "secret-pkcs11-pin";
+    conf.provision.p12_password = "secret-p12-password";
+  });
+  AkliteClient client(createLiteClient(InitialVersion::kOn));
+  ASSERT_EQ(CheckInResult::Status::Ok, client.CheckIn().status);
+
+  const auto reported = getDeviceGateway().readSotaToml();
+  ASSERT_NE(std::string::npos, reported.find("[p11]")) << reported;
+  ASSERT_NE(std::string::npos, reported.find("[provision]")) << reported;
+  ASSERT_EQ(std::string::npos, reported.find("secret-pkcs11-pin")) << reported;
+  ASSERT_EQ(std::string::npos, reported.find("secret-p12-password")) << reported;
 }
 
 TEST_F(ApiClientTest, CheckInLocal) {
