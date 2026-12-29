@@ -746,8 +746,13 @@ void LiteClient::reportAktualizrConfiguration() {
     return;
   }
 
+  // The PKCS#11 PIN and the P12 password must not leave the device
+  Config to_report{config};
+  to_report.p11.pass.clear();
+  to_report.provision.p12_password.clear();
+
   std::stringstream conf_ss;
-  config.writeToStream(conf_ss);
+  to_report.writeToStream(conf_ss);
   const std::string conf_str = conf_ss.str();
   const Hash new_hash = Hash::generate(Hash::Type::kSha256, conf_str);
   std::string stored_hash;
